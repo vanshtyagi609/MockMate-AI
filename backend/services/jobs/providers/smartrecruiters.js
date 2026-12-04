@@ -3,8 +3,8 @@ import { CompanySource, SmartRecruitersCompany } from "../../../models.js";
 
 const identifierPattern = /^[a-zA-Z0-9._-]{1,100}$/;
 const isValidIdentifier = (value) => typeof value === "string" && identifierPattern.test(value) && value !== "." && value !== "..";
-const pageLimit = Math.max(1, Math.min(100, Number(process.env.SMARTRECRUITERS_PAGE_LIMIT) || 100));
-const maxPages = Math.max(1, Number(process.env.SMARTRECRUITERS_MAX_PAGES) || 100);
+const configuredPageLimit = Math.max(1, Math.min(100, Number(process.env.SMARTRECRUITERS_PAGE_LIMIT) || 100));
+const configuredMaxPages = Math.max(1, Number(process.env.SMARTRECRUITERS_MAX_PAGES) || 100);
 
 export function extractSmartRecruitersIdentifier(input = "") {
   const value = String(input).trim();
@@ -64,7 +64,10 @@ function descriptionFromDetails(posting) {
 
 export class SmartRecruitersProvider {
   id = "smartrecruiters";
+  incompleteCompanies = new Set();
   companies = parseSmartRecruitersCompanies(process.env.SMARTRECRUITERS_COMPANIES);
+  pageLimit = configuredPageLimit;
+  maxPages = configuredMaxPages;
   boards = this.companies.map((company) => ({
     id: company.identifier,
     company: company.name,
@@ -78,7 +81,9 @@ export class SmartRecruitersProvider {
   loadManagedSources = () => CompanySource.find({ provider: "smartrecruiters" }).lean();
   loadLegacySources = () => SmartRecruitersCompany.find({ active: true }).lean();
 
-  constructor({ companies, request, loadManagedSources, loadLegacySources } = {}) {
+  constructor({ companies, request, loadManagedSources, loadLegacySources, pageLimit, maxPages } = {}) {
+    if (Number.isInteger(pageLimit) && pageLimit > 0) this.pageLimit = Math.min(100, pageLimit);
+    if (Number.isInteger(maxPages) && maxPages > 0) this.maxPages = maxPages;
     if (companies) {
       this.companies = companies.map((company) => ({
         ...company,
@@ -244,14 +249,15 @@ export class SmartRecruitersProvider {
   }
 
   async searchCompany(company, query = "", filters = {}) {
+    this.incompleteCompanies.delete(company.identifier);
     let offset = Number.isInteger(Number(filters.offset)) && Number(filters.offset) >= 0 ? Number(filters.offset) : 0;
-    const limit = Math.max(1, Math.min(pageLimit, Number(filters.limit) || pageLimit));
+    const limit = Math.max(1, Math.min(this.pageLimit, Number(filters.limit) || this.pageLimit));
     const explicitPage = filters.offset !== undefined || filters.limit !== undefined;
     const postings = [];
     let expectedTotal = null;
     let complete = false;
 
-    for (let page = 0; page < maxPages && (expectedTotal === null || offset < expectedTotal); page += 1) {
+    for (let page = 0; page < this.maxPages && (expectedTotal === null || offset < expectedTotal); page += 1) {
       const result = await this.fetchPage(company, query, filters, offset, limit);
       const content = Array.isArray(result.content) ? result.content : [];
       const reportedTotal = Number(result.totalFound);
@@ -275,9 +281,7 @@ export class SmartRecruitersProvider {
         break;
       }
     }
-    if (!complete) {
-      throw new Error(`SmartRecruiters pagination limit reached for ${company.identifier}; refusing to mark unseen postings inactive`);
-    }
+    if (!complete) this.incompleteCompanies.add(company.identifier);
 
     return mapWithConcurrency(postings, 4, async (posting) => {
       let details = {};
@@ -295,6 +299,7 @@ export class SmartRecruitersProvider {
   async searchJobs(query = "", filters = {}) {
     await this.loadCompanies();
     const companies = this.companies.filter((company) => company.active);
+    this.incompleteCompanies.clear();
     const companyResults = await mapWithConcurrency(companies, 3, async (company) => {
       try {
         return { company, jobs: await this.searchCompany(company, query, filters) };

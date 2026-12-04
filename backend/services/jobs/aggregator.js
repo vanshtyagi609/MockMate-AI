@@ -162,6 +162,7 @@ export async function syncProvider(provider, { force = false } = {}) {
     const counts = new Map(activeBoards.map(({ id }) => [id, 0]));
     for (const job of jobs) counts.set(job.sourceBoard, (counts.get(job.sourceBoard) || 0) + 1);
     const failedBoards = provider.companySyncErrors || new Map();
+    const incompleteBoards = provider.incompleteCompanies || new Set();
     for (const [boardId, count] of counts) {
       if (failedBoards.has(boardId)) {
         await JobSource.findOneAndUpdate(
@@ -177,9 +178,16 @@ export async function syncProvider(provider, { force = false } = {}) {
         }
         continue;
       }
+      const isPartial = incompleteBoards.has(boardId);
       await JobSource.findOneAndUpdate(
         { provider: provider.id, boardId },
-        { $set: { status: "available", lastAttemptAt: new Date(), lastSuccessfulSyncAt: new Date(), lastError: "", jobCount: count } },
+        { $set: {
+          status: "available",
+          lastAttemptAt: new Date(),
+          lastSuccessfulSyncAt: new Date(),
+          lastError: isPartial ? `Partial sync: first ${count} postings fetched` : "",
+          jobCount: count
+        } },
         { upsert: true, new: true }
       );
       if (provider.id === "smartrecruiters") {
@@ -192,12 +200,13 @@ export async function syncProvider(provider, { force = false } = {}) {
           {
             $set: {
               lastSyncedAt: new Date(),
-              lastSyncStatus: "success",
+              lastSyncStatus: isPartial ? "partial" : "success",
               totalJobsFetched: count
             }
           }
         );
       }
+      if (isPartial) continue;
       const ids = jobs.filter((job) => job.sourceBoard === boardId).map((job) => job.sourceJobId);
       await Job.updateMany(
         { source: provider.id, sourceBoard: boardId, sourceJobId: { $nin: ids } },
@@ -205,7 +214,15 @@ export async function syncProvider(provider, { force = false } = {}) {
       );
     }
     const errors = [...failedBoards].map(([company, error]) => ({ company, message: error.message }));
-    return { provider: provider.id, status: errors.length ? (jobs.length ? "partial" : "error") : "available", total: jobs.length, added, ...(errors.length && { errors }) };
+    const partialBoardsList = [...incompleteBoards];
+    return {
+      provider: provider.id,
+      status: errors.length || partialBoardsList.length ? (jobs.length ? "partial" : "error") : "available",
+      total: jobs.length,
+      added,
+      ...(errors.length && { errors }),
+      ...(partialBoardsList.length && { partialBoards: partialBoardsList })
+    };
   } catch (error) {
     await updateSourceStatus(provider, "error", { lastError: error.message.slice(0, 300) });
     if (provider.id === "smartrecruiters") {
@@ -237,23 +254,32 @@ export async function syncSmartRecruitersCompany(companySourceId) {
     const jobs = await provider.searchCompany(company, "", {});
     const added = await persistJobs(jobs);
     const now = new Date();
-    const ids = jobs.map((job) => job.sourceJobId);
-    await Job.updateMany(
-      { source: "smartrecruiters", sourceBoard: company.identifier, sourceJobId: { $nin: ids } },
-      { $set: { isActive: false } }
-    );
+    const isPartial = provider.incompleteCompanies.has(company.identifier);
+    if (!isPartial) {
+      const ids = jobs.map((job) => job.sourceJobId);
+      await Job.updateMany(
+        { source: "smartrecruiters", sourceBoard: company.identifier, sourceJobId: { $nin: ids } },
+        { $set: { isActive: false } }
+      );
+    }
     await Promise.all([
       CompanySource.updateOne(
         { _id: source._id },
-        { $set: { lastSyncedAt: now, lastSyncStatus: "success", totalJobsFetched: jobs.length } }
+        { $set: { lastSyncedAt: now, lastSyncStatus: isPartial ? "partial" : "success", totalJobsFetched: jobs.length } }
       ),
       JobSource.findOneAndUpdate(
         { provider: "smartrecruiters", boardId: company.identifier },
-        { $set: { status: "available", lastAttemptAt: now, lastSuccessfulSyncAt: now, lastError: "", jobCount: jobs.length } },
+        { $set: {
+          status: "available",
+          lastAttemptAt: now,
+          lastSuccessfulSyncAt: now,
+          lastError: isPartial ? `Partial sync: first ${jobs.length} postings fetched` : "",
+          jobCount: jobs.length
+        } },
         { upsert: true, new: true }
       )
     ]);
-    return { status: "success", totalJobsFetched: jobs.length, added, lastSyncedAt: now };
+    return { status: isPartial ? "partial" : "success", totalJobsFetched: jobs.length, added, lastSyncedAt: now };
   } catch (error) {
     await Promise.all([
       CompanySource.updateOne({ _id: source._id }, { $set: { lastSyncStatus: "error" } }),
@@ -274,7 +300,9 @@ export async function refreshJobs({ force = false } = {}) {
     .then((results) => {
       lastRefreshAt = Date.now();
       const lastSuccess = Math.max(0, ...results.map((result) =>
-        result.status === "available" ? lastRefreshAt : result.lastSuccessfulSyncAt ? new Date(result.lastSuccessfulSyncAt).getTime() : 0
+        result.status === "available" || result.status === "partial"
+          ? lastRefreshAt
+          : result.lastSuccessfulSyncAt ? new Date(result.lastSuccessfulSyncAt).getTime() : 0
       ));
       lastRefreshResult = {
         lastAttemptAt: new Date(lastRefreshAt).toISOString(),

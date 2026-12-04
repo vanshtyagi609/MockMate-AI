@@ -19,7 +19,7 @@ A MERN job-search and application-management SaaS MVP with a provider-based job 
 
 1. Install MongoDB or provide a reachable MongoDB instance.
 2. Copy `backend/.env.example` to `backend/.env` and set `JWT_SECRET` and `MONGODB_URI`. To use Gemini, set `GEMINI_API_KEY`; `AI_PROVIDER` defaults to `gemini`, `GEMINI_MODEL` defaults to `gemini-3.5-flash-lite`, and `GEMINI_EMBEDDING_MODEL` defaults to `gemini-embedding-001`. Alternatively, set `AI_PROVIDER=openai` and configure `OPENAI_API_KEY`. OpenAI is never selected implicitly.
-3. Configure SmartRecruiters company sources from the administrator-only **Company sources** page. Set `JOB_SYNC_INTERVAL_MINUTES=30` to control background refreshes.
+3. The sample environment configures three public SmartRecruiters company boards and syncs up to 25 postings per board per run. Administrators can add or manage more sources from **Company sources**. Set `JOB_SYNC_INTERVAL_MINUTES=30` to control background refreshes.
 
    The job feed uses the official SmartRecruiters Posting API. It does not scrape Naukri, Wellfound, or other job boards.
 
@@ -69,7 +69,7 @@ The connector uses the official [Posting API](https://developers.smartrecruiters
 
 Public postings work without credentials where permitted. If your SmartRecruiters access requires a credential, put an authorized API key in `SMARTRECRUITERS_API_KEY`; it is sent only as `X-SmartToken` by the backend. SmartRecruiters notes API keys can grant broad access to an organization's resources, so do not use a key unless authorized, keep it out of source control, and prefer the least-privileged supported credential. No application submissions are performed by this connector.
 
-Set `SMARTRECRUITERS_PAGE_LIMIT` (maximum 100) and `SMARTRECRUITERS_MAX_PAGES` to control request size and the per-company sync cap. If pagination is truncated or a company endpoint fails, the sync reports the company error and does not mark its unseen jobs expired.
+Set `SMARTRECRUITERS_PAGE_LIMIT` (maximum 100) and `SMARTRECRUITERS_MAX_PAGES` to control request size and the per-company sync cap. If a sync reaches its page cap, it keeps the fetched postings, reports a partial sync, and leaves unseen jobs unchanged. If a company endpoint fails, its error is reported and unseen jobs are not marked expired.
 
 Run provider tests with:
 

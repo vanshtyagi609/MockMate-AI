@@ -87,7 +87,8 @@ function Overview({user}) {
 
 function Jobs() {
   const [jobs,setJobs]=useState([]),[filters,setFilters]=useState({q:"",role:"",location:"",experience:"",workMode:"",source:"",minSalary:"",minMatch:""});
-  const [tab,setTab]=useState("all"),[providers,setProviders]=useState([]),[loading,setLoading]=useState(false),[refreshing,setRefreshing]=useState(false);
+  const location=useLocation();
+  const [tab,setTab]=useState(()=>new URLSearchParams(location.search).get("tab")==="best"?"best":"all"),[providers,setProviders]=useState([]),[loading,setLoading]=useState(false),[refreshing,setRefreshing]=useState(false);
   const [selectedJob,setSelectedJob]=useState(null),[match,setMatch]=useState(null),[preparation,setPreparation]=useState(null),[detailLoading,setDetailLoading]=useState(false);
   const [working,setWorking]=useState(""),[notice,setNotice]=useState(""),[resumeAvailable,setResumeAvailable]=useState(false);
   async function load(){setLoading(true);try{const {data}=await api.get("/jobs",{params:{...filters,tab}});setJobs(data.jobs);setResumeAvailable(data.resumeAvailable);setNotice("")}catch(error){setNotice(error.response?.data?.message||"Could not load jobs")}finally{setLoading(false)}}
@@ -153,12 +154,38 @@ function SavedJobs() {
 }
 
 function ResumeStudio(){
+  const navigate=useNavigate();
   const [resume,setResume]=useState(null),[uploading,setUploading]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState("");
   async function load(){try{const {data}=await api.get("/resumes");setResume(data[0]||null)}catch(err){setError(err.response?.data?.message||"Could not load your resume")}finally{setLoading(false)}}useEffect(()=>{load()},[]);
-  async function upload(e){const file=e.target.files[0];if(!file)return;setUploading(true);setError("");const form=new FormData();form.append("resume",file);try{const {data}=await api.post("/resumes",form);setResume(data)}catch(err){setError(err.response?.data?.message||"Upload failed")}finally{setUploading(false)}}
-  return <><PageHeader title="Resume Studio" subtitle="Upload, assess, and refine your resume." action={<label className="primary upload"><Upload size={16}/>{uploading?"Analyzing...":"Upload PDF"}<input type="file" accept=".pdf,application/pdf" onChange={upload}/></label>}/>
+  async function upload(e){const file=e.target.files[0];if(!file)return;setUploading(true);setError("");const form=new FormData();form.append("resume",file);try{const {data}=await api.post("/resumes",form);setResume(data);navigate("/jobs?tab=best")}catch(err){setError(err.response?.data?.message||"Upload failed")}finally{setUploading(false)}}
+  return <>
+    <PageHeader title="Resume Studio" subtitle="Upload, assess, and refine your resume." action={<label className="primary upload"><Upload size={16}/>{uploading?"Analyzing...":"Upload PDF"}<input type="file" accept=".pdf,application/pdf" onChange={upload}/></label>}/>
     {error&&<div className="error">{error}</div>}
-    {loading?<div className="panel loading-card" role="status">Checking your resume…</div>:resume?<div className="resume-layout"><section className="panel score-panel"><div className="score-ring" style={{"--score":`${resume.analysis?.score||0}%`}}><strong>{resume.analysis?.score||0}</strong><span>score</span></div><p className="score-note">{resume.analysis?.mode==="demo"?"Local demo estimate":"AI assessment"} · Not a prediction of employment or selection.</p>{resume.analysis?.scores&&<div className="score-breakdown">{Object.entries(resume.analysis.scores).map(([name,value])=><div key={name}><span>{name}</span><strong>{value}</strong></div>)}</div>}</section><section className="panel"><h3>Detected skills</h3><div className="tags">{resume.analysis?.skills?.length?resume.analysis.skills.map(s=><span key={s}>{s}</span>):<p className="muted">No known technical skills detected.</p>}</div>{resume.analysis?.education?.length>0&&<><h3>Education</h3><ul>{resume.analysis.education.map((item,i)=><li key={i}>{item}</li>)}</ul></>}{resume.analysis?.experience?.length>0&&<><h3>Experience</h3><ul>{resume.analysis.experience.map((item,i)=><li key={i}>{item}</li>)}</ul></>}</section><section className="panel wide"><h3>Professional summary</h3><p>{resume.analysis?.summary}</p>{resume.analysis?.strengths?.length>0&&<><h3>Strengths</h3><ul>{resume.analysis.strengths.map((item,i)=><li key={i}>{item}</li>)}</ul></>}<h3>Improvement areas</h3><ul>{resume.analysis?.improvements?.map((i,index)=><li key={index}>{i}</li>)}</ul>{resume.analysis?.bulletSuggestions?.length>0&&<><h3>Bullet point suggestions</h3><ul>{resume.analysis.bulletSuggestions.map((item,i)=><li key={i}>{item}</li>)}</ul></>}</section></div>:<Empty title="Upload your resume" text="PDF resumes are extracted securely and analyzed for skills and improvement areas." action={<label className="primary upload"><Upload size={16}/>Choose PDF<input type="file" accept=".pdf,application/pdf" onChange={upload}/></label>}/>}</>;
+    {loading?<div className="panel loading-card" role="status">Checking your resume…</div>:resume?
+      <div className="resume-layout">
+        <section className="panel score-panel">
+          <div className="score-ring" style={{"--score":`${resume.analysis?.score||0}%`}}><strong>{resume.analysis?.score||0}</strong><span>score</span></div>
+          <p className="score-note">{resume.analysis?.mode==="demo"?"Local demo estimate":"AI assessment"} · Not a prediction of employment or selection.</p>
+          {resume.analysis?.scores&&<div className="score-breakdown">{Object.entries(resume.analysis.scores).map(([name,value])=><div key={name}><span>{name}</span><strong>{value}</strong></div>)}</div>}
+        </section>
+        <section className="panel">
+          <h3>Detected skills</h3>
+          <div className="tags">{resume.analysis?.skills?.length?resume.analysis.skills.map(s=><span key={s}>{s}</span>):<p className="muted">No known technical skills detected.</p>}</div>
+          {resume.analysis?.education?.length>0&&<><h3>Education</h3><ul>{resume.analysis.education.map((item,i)=><li key={i}>{item}</li>)}</ul></>}
+          {resume.analysis?.experience?.length>0&&<><h3>Experience</h3><ul>{resume.analysis.experience.map((item,i)=><li key={i}>{item}</li>)}</ul></>}
+        </section>
+        <section className="panel wide">
+          <h3>Professional summary</h3>
+          <p>{resume.analysis?.summary}</p>
+          {resume.analysis?.strengths?.length>0&&<><h3>Strengths</h3><ul>{resume.analysis.strengths.map((item,i)=><li key={i}>{item}</li>)}</ul></>}
+          <h3>Improvement areas</h3>
+          <ul>{resume.analysis?.improvements?.map((item,i)=><li key={i}>{item}</li>)}</ul>
+          {resume.analysis?.bulletSuggestions?.length>0&&<><h3>Bullet point suggestions</h3><ul>{resume.analysis.bulletSuggestions.map((item,i)=><li key={i}>{item}</li>)}</ul></>}
+          <button className="primary" onClick={()=>navigate("/jobs?tab=best")}><Sparkles size={15}/> Find matching jobs</button>
+        </section>
+      </div>:
+      <Empty title="Upload your resume" text="PDF resumes are extracted securely and analyzed for skills and improvement areas." action={<label className="primary upload"><Upload size={16}/>Choose PDF<input type="file" accept=".pdf,application/pdf" onChange={upload}/></label>}/>}
+  </>;
 }
 
 function Assistant(){

@@ -187,7 +187,9 @@ router.post("/company-sources/:id/sync", async (req, res, next) => {
     const result = await syncSmartRecruitersCompany(req.params.id);
     if (result.status === "not_found") return res.status(404).json({ message: "Active company source not found" });
     if (result.status === "error") return res.status(502).json({ message: "Company synchronization failed", detail: result.error });
-    if (result.status !== "success") return res.status(409).json({ message: "Company source is not available for synchronization" });
+    if (!["success", "partial"].includes(result.status)) {
+      return res.status(409).json({ message: "Company source is inactive or unavailable for synchronization" });
+    }
     res.json(result);
   } catch (error) {
     next(error);

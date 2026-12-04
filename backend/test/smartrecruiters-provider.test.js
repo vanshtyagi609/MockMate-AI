@@ -92,6 +92,25 @@ test("searchJobs supports offset pagination and supported filters", async () => 
   assert.equal(firstSearch.url.searchParams.get("department"), "Engineering");
 });
 
+test("limited synchronization returns the first page without claiming the board is complete", async () => {
+  const provider = new SmartRecruitersProvider({
+    companies: [company],
+    pageLimit: 1,
+    maxPages: 1,
+    request: async (url) => {
+      if (url.includes("/postings/")) return detailFixture;
+      return { ...listFixture, totalFound: 2, content: [listFixture.content[0]] };
+    }
+  });
+
+  const jobs = await provider.searchJobs();
+
+  assert.equal(jobs.length, 1);
+  assert.equal(jobs[0].sourceJobId, "74983486");
+  assert.equal(provider.incompleteCompanies.has(company.identifier), true);
+  assert.equal(provider.companySyncErrors.has(company.identifier), false);
+});
+
 test("posting details endpoint uses company identifier and posting id", async () => {
   let calledUrl;
   const provider = new SmartRecruitersProvider({

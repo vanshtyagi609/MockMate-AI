@@ -109,7 +109,7 @@ export default function AdminCompanies() {
     setNotice("");
     try {
       const { data } = await api.post(`/admin/company-sources/${source._id}/sync`);
-      setNotice(`Sync complete: ${data.totalJobsFetched} postings checked, ${data.added} new listings added`);
+      setNotice(`${data.status === "partial" ? "Partial sync" : "Sync complete"}: ${data.totalJobsFetched} postings checked, ${data.added} new listings added${data.status === "partial" ? "; more postings remain" : ""}`);
       await loadSources();
     } catch (error) {
       setNotice(messageFrom(error, "Company sync failed"));
