@@ -1,0 +1,35 @@
+{
+  "limit": 1,
+  "offset": 0,
+  "totalFound": 2,
+  "content": [
+    {
+      "id": "74983486",
+      "uuid": "34225731-e7cf-4584-b0b7-78098fe1a66b",
+      "name": "Software Engineer",
+      "company": {
+        "identifier": "exampleco",
+        "name": "Example Co"
+      },
+      "releasedDate": "2026-01-15T10:00:00.000Z",
+      "location": {
+        "country": "US",
+        "region": "CA",
+        "city": "San Francisco",
+        "remote": false
+      },
+      "department": {
+        "id": "2323",
+        "label": "Engineering"
+      },
+      "typeOfEmployment": {
+        "label": "Full-time"
+      },
+      "experienceLevel": {
+        "id": "mid_senior_level",
+        "label": "Mid-Senior Level"
+      },
+      "ref": "https://api.smartrecruiters.com/api-v1/companies/exampleco/postings/74983486"
+    }
+  ]
+}

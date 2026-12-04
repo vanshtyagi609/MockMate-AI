@@ -1,0 +1,36 @@
+{
+  "id": "74983486",
+  "name": "Software Engineer",
+  "company": {
+    "identifier": "exampleco",
+    "name": "Example Co"
+  },
+  "releasedDate": "2026-01-15T10:00:00.000Z",
+  "location": {
+    "country": "US",
+    "region": "CA",
+    "city": "San Francisco",
+    "remote": false
+  },
+  "department": {
+    "id": "2323",
+    "label": "Engineering"
+  },
+  "typeOfEmployment": {
+    "label": "Full-time"
+  },
+  "experienceLevel": {
+    "id": "mid_senior_level",
+    "label": "Mid-Senior Level"
+  },
+  "postingUrl": "https://careers.smartrecruiters.com/exampleco/software-engineer",
+  "applyUrl": "https://www.smartrecruiters.com/exampleco/74983486-software-engineer",
+  "jobAd": {
+    "sections": {
+      "jobDescription": {
+        "title": "Job Description",
+        "text": "Build software products with JavaScript, React, and Node.js."
+      }
+    }
+  }
+}
