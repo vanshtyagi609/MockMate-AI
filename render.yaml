@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: mockmate-ai-api
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CORS_ORIGIN
+        sync: false
+      - key: AI_PROVIDER
+        value: gemini
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: SMARTRECRUITERS_COMPANIES
+        value: adeebaeservicespvtltd,adeebaeservicespvtltd3,endeavoritsolution
+      - key: SMARTRECRUITERS_PAGE_LIMIT
+        value: "25"
+      - key: SMARTRECRUITERS_MAX_PAGES
+        value: "1"
+      - key: JOB_SYNC_INTERVAL_MINUTES
+        value: "30"
+      - key: JOBS_DEMO_MODE
+        value: "false"

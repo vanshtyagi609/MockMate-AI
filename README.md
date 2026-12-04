@@ -15,6 +15,17 @@ A MERN job-search and application-management SaaS MVP with a provider-based job 
 - Per-user resume-based match ranking, search preferences, source status, and high-match notifications
 - Analytics and settings
 
+## Deploy
+
+The repository includes a Render Blueprint for the API (`render.yaml`) and a Vercel SPA fallback (`frontend/vercel.json`).
+
+1. Import this repository into Vercel and set **Root Directory** to `frontend`. Deploy once to get the production site URL.
+2. In Render, create a new Blueprint from this repository. When prompted, set `MONGODB_URI` to your MongoDB Atlas connection string and `CORS_ORIGIN` to the Vercel production URL. Keep both values private. Render generates `JWT_SECRET`; add `GEMINI_API_KEY` if you want provider-powered resume analysis and chat.
+3. After the Render API is live, set Vercel's `VITE_API_URL` environment variable to `https://<your-render-service>.onrender.com/api`, then redeploy the frontend.
+4. Verify the API at `https://<your-render-service>.onrender.com/api/health`, then test registration, resume upload, and job matching on the Vercel site.
+
+The Render free instance may sleep when idle, so the first API request can take longer. Ensure your Atlas network access rules allow connections from the Render service; avoid exposing database credentials or API keys in source control.
+
 ## Run locally
 
 1. Install MongoDB or provide a reachable MongoDB instance.
